@@ -1,0 +1,275 @@
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<title>IPL Auction Clear Game</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#020617;
+  color:white;
+}
+
+header{
+  background:#ef4444;
+  padding:12px;
+  text-align:center;
+  font-size:22px;
+}
+
+.container{
+  display:flex;
+  flex-wrap:wrap;
+  gap:20px;
+  justify-content:center;
+  padding:10px;
+}
+
+.card{
+  background:#0f172a;
+  border:2px solid #ef4444;
+  border-radius:12px;
+  padding:15px;
+  width:320px;
+}
+
+img{
+  width:100%;
+  height:220px;
+  object-fit:cover;
+  border-radius:10px;
+}
+
+button{
+  padding:10px;
+  margin:5px;
+  border:none;
+  background:#22c55e;
+  color:white;
+  border-radius:8px;
+}
+
+.highlight{
+  color:#22c55e;
+  font-size:18px;
+  font-weight:bold;
+}
+
+.log{
+  height:120px;
+  overflow:auto;
+  background:#111;
+  padding:8px;
+  margin-top:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>🏏 IPL AUCTION (CLEAR VERSION)</header>
+
+<div style="text-align:center;margin:10px;">
+<select id="team">
+<option value="MI">MI</option>
+<option value="CSK">CSK</option>
+<option value="RCB">RCB</option>
+</select>
+<button onclick="start()">Start</button>
+</div>
+
+<div class="container">
+
+<div class="card">
+<h2 id="name"></h2>
+<img id="img">
+
+<p>⭐ <span id="rating"></span></p>
+<p>Base ₹<span id="base"></span>L</p>
+
+<h2>₹<span id="bid"></span>L</h2>
+
+<p class="highlight" id="leader">No bids yet</p>
+
+<p id="timer"></p>
+
+<button onclick="bid()">💰 Your Bid</button>
+<button onclick="next()">Next</button>
+
+<div class="log" id="log"></div>
+</div>
+
+<div class="card">
+<h3>📊 LIVE STATUS</h3>
+<div id="score"></div>
+</div>
+
+</div>
+
+<script>
+
+let players=[
+{name:"Virat Kohli",price:100,rating:95,img:"virat kohli.png"},
+{name:"Rohit Sharma",price:90,rating:92,img:"rohit sharma.jfif"},
+{name:"MS Dhoni",price:80,rating:90,img:"ms dhoni.jfif"}
+];
+
+let teams,teamPlayers,userTeam;
+let i=0,bidValue=0,winner=null,time=5,timer;
+
+function start(){
+  userTeam=document.getElementById("team").value;
+
+  teams={MI:500,CSK:500,RCB:500};
+  teamPlayers={MI:[],CSK:[],RCB:[]};
+
+  i=0;
+  load();
+}
+
+function load(){
+  let p=players[i];
+
+  document.getElementById("name").innerText=p.name;
+  document.getElementById("img").src=p.img;
+  document.getElementById("rating").innerText=p.rating;
+  document.getElementById("base").innerText=p.price;
+
+  bidValue=p.price;
+  winner=null;
+
+  updateUI();
+  log("Auction started for "+p.name);
+
+  startTimer();
+}
+
+function bid(){
+  if(teams[userTeam]<bidValue+10)return alert("No money");
+
+  bidValue+=10;
+  winner=userTeam;
+
+  log("YOU bid ₹"+bidValue);
+
+  updateUI();
+  resetTimer();
+}
+
+function aiBid(){
+  let aiTeams=["MI","CSK","RCB"].filter(t=>t!==userTeam);
+  let t=aiTeams[Math.floor(Math.random()*aiTeams.length)];
+
+  if(Math.random()<0.3){
+    if(bidValue<players[i].price+60 && teams[t]>=bidValue+10){
+
+      bidValue+=10;
+      winner=t;
+
+      log(t+" bid ₹"+bidValue);
+
+      updateUI();
+      resetTimer();
+    }
+  }
+}
+
+function startTimer(){
+  clearInterval(timer);
+
+  timer=setInterval(()=>{
+    time--;
+
+    document.getElementById("timer").innerText="⏱ "+time;
+
+    aiBid();
+
+    if(time<=0){
+      clearInterval(timer);
+      sell();
+    }
+
+  },1000);
+}
+
+function resetTimer(){
+  time=5;
+}
+
+function sell(){
+  if(!winner){
+    log("❌ Unsold");
+    next();
+    return;
+  }
+
+  teams[winner]-=bidValue;
+  teamPlayers[winner].push(players[i]);
+
+  log("✅ SOLD to "+winner+" for ₹"+bidValue);
+
+  updateScore();
+}
+
+function next(){
+  i++;
+
+  if(i>=players.length){
+    result();
+    return;
+  }
+
+  load();
+}
+
+function updateUI(){
+  document.getElementById("bid").innerText=bidValue;
+
+  document.getElementById("leader").innerText=
+    winner ? winner+" is leading 🔥" : "No bids yet";
+
+  updateScore();
+}
+
+function updateScore(){
+  let html="";
+
+  for(let t in teamPlayers){
+    let score=teamPlayers[t].reduce((a,b)=>a+b.rating,0);
+
+    html+=`
+    <div>
+    <b>${t}</b> | 💰 ${teams[t]} | ⭐ ${score}
+    <br>${teamPlayers[t].map(p=>p.name).join(", ")}
+    </div><hr>
+    `;
+  }
+
+  document.getElementById("score").innerHTML=html;
+}
+
+function result(){
+  let best=0,win="";
+
+  for(let t in teamPlayers){
+    let s=teamPlayers[t].reduce((a,b)=>a+b.rating,0);
+    if(s>best){best=s; win=t;}
+  }
+
+  alert(win===userTeam ? "🏆 YOU WIN!" : "😢 YOU LOSE! Winner: "+win);
+}
+
+function log(t){
+  let d=document.getElementById("log");
+  d.innerHTML+="<div>"+t+"</div>";
+  d.scrollTop=d.scrollHeight;
+}
+
+</script>
+
+</body>
+</html>
+```
